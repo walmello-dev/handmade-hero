@@ -3,6 +3,8 @@
 #include <stdint.h>
 
 BITMAPINFO BitmapInfo;
+HBITMAP BitmapHandle;
+
 void *BitmapMemory;
 int BitmapWidth;
 int BitmapHeight;
@@ -11,7 +13,14 @@ void Win32ResizeDIBSection(RECT Rect){
     int width = Rect.right - Rect.left;
     int height = Rect.bottom - Rect.top;
 
-    BITMAPINFO BitmapInfo = {};
+    if(BitmapMemory){
+        VirtualFree(BitmapMemory, 0, MEM_RELEASE);
+    }
+
+    BitmapWidth = width;
+    BitmapHeight = height;
+
+    BitmapInfo = {};
     BitmapInfo.bmiHeader.biSize = sizeof(BitmapInfo.bmiHeader);
     BitmapInfo.bmiHeader.biWidth = BitmapWidth;
     BitmapInfo.bmiHeader.biHeight = -BitmapHeight;
@@ -19,31 +28,35 @@ void Win32ResizeDIBSection(RECT Rect){
     BitmapInfo.bmiHeader.biBitCount = 32;
     BitmapInfo.bmiHeader.biCompression = BI_RGB;
 
-    if(BitmapMemory){
-        VirtualFree(BitmapMemory, 0, MEM_RELEASE);
-    }
 
     int BytesPerPixel = 4;
     int BitmapMemorySize = BytesPerPixel * (BitmapWidth * BitmapHeight);
-    BitmapMemory = VirtualAlloc(0, BitmapMemorySize, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
+    BitmapMemory = VirtualAlloc(0, BitmapMemorySize, MEM_COMMIT, PAGE_READWRITE);
 
     int Pitch = width * BytesPerPixel;
     uint8_t *Row = (uint8_t *)BitmapMemory;
-
     for(int y = 0; y < BitmapHeight; ++y){
-        uint32_t *Pixel = (uint32_t *)Row;
+        uint8_t *Pixel = (uint8_t *)Row;
         for(int x = 0; x < BitmapWidth; ++x){
+            *Pixel = 150;
             ++Pixel;
-        }
+            *Pixel = 0;
+            ++Pixel;
+            *Pixel = 150;
+            ++Pixel;
+            *Pixel = 0;
+            ++Pixel;
+       }
+        Row += Pitch;
     }
 }
 
-void Win32UpdateWindow(HDC DeviceContext, RECT ClientRect){
-    int width = ClientRect.right - ClientRect.left;
-    int height = ClientRect.bottom - ClientRect.top;
+void Win32UpdateWindow(HDC DeviceContext, RECT *WindowRect, RECT Rect){
+    int width = Rect.right - Rect.left;
+    int height = Rect.bottom - Rect.top;
 
-    int WindowWidth = width;
-    int WindowHeight = height;
+    int WindowWidth = WindowRect->right - WindowRect->left;
+    int WindowHeight = WindowRect->bottom - WindowRect->top;
 
     StretchDIBits(
         DeviceContext,
@@ -66,11 +79,9 @@ LRESULT CALLBACK Win32MainWindowCallback(
 
     switch(Message){
         case WM_SIZE: {
-            /*
             RECT ClientRect;
             GetClientRect(Window, &ClientRect);
             Win32ResizeDIBSection(ClientRect);
-            */
         } break;     
         case WM_DESTROY: {
             PostQuitMessage(0);
@@ -84,21 +95,10 @@ LRESULT CALLBACK Win32MainWindowCallback(
         case WM_PAINT: {
             PAINTSTRUCT Paint;
             HDC DeviceContext = BeginPaint(Window, &Paint);
-            PatBlt(
-                DeviceContext,
-                Paint.rcPaint.left,
-                Paint.rcPaint.top,
-                Paint.rcPaint.right - Paint.rcPaint.left,
-                Paint.rcPaint.bottom - Paint.rcPaint.top,
-                BLACKNESS
-            );
-
-            /*
             RECT ClientRect;
             GetClientRect(Window, &ClientRect);
-            Win32UpdateWindow(DeviceContext, Paint.rcPaint);
+            Win32UpdateWindow(DeviceContext, &ClientRect, Paint.rcPaint);
             EndPaint(Window, &Paint);
-            */
         } break;
         default: {
             Result = DefWindowProc(Window, Message, WParam, LParam);
