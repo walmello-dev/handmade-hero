@@ -8,6 +8,27 @@ HBITMAP BitmapHandle;
 void *BitmapMemory;
 int BitmapWidth;
 int BitmapHeight;
+int BytesPerPixel;
+bool Running;
+
+void RenderWeirdGradient(int XOffset, int YOffset){
+    int Pitch = BitmapWidth * BytesPerPixel;
+    uint8_t *Row = (uint8_t *)BitmapMemory;
+    for(int y = 0; y < BitmapHeight; ++y){
+        uint8_t *Pixel = (uint8_t *)Row;
+        for(int x = 0; x < BitmapWidth; ++x){
+            *Pixel = (uint8_t)(x + XOffset);
+            ++Pixel;
+            *Pixel = (uint8_t)(y + YOffset);
+            ++Pixel;
+            *Pixel = 0;
+            ++Pixel;
+            *Pixel = 0;
+            ++Pixel;
+       }
+        Row += Pitch;
+    }
+}
 
 void Win32ResizeDIBSection(RECT Rect){
     int width = Rect.right - Rect.left;
@@ -19,7 +40,8 @@ void Win32ResizeDIBSection(RECT Rect){
 
     BitmapWidth = width;
     BitmapHeight = height;
-
+    BytesPerPixel = 4;
+    
     BitmapInfo = {};
     BitmapInfo.bmiHeader.biSize = sizeof(BitmapInfo.bmiHeader);
     BitmapInfo.bmiHeader.biWidth = BitmapWidth;
@@ -29,26 +51,9 @@ void Win32ResizeDIBSection(RECT Rect){
     BitmapInfo.bmiHeader.biCompression = BI_RGB;
 
 
-    int BytesPerPixel = 4;
     int BitmapMemorySize = BytesPerPixel * (BitmapWidth * BitmapHeight);
     BitmapMemory = VirtualAlloc(0, BitmapMemorySize, MEM_COMMIT, PAGE_READWRITE);
-
-    int Pitch = width * BytesPerPixel;
-    uint8_t *Row = (uint8_t *)BitmapMemory;
-    for(int y = 0; y < BitmapHeight; ++y){
-        uint8_t *Pixel = (uint8_t *)Row;
-        for(int x = 0; x < BitmapWidth; ++x){
-            *Pixel = 150;
-            ++Pixel;
-            *Pixel = 0;
-            ++Pixel;
-            *Pixel = 150;
-            ++Pixel;
-            *Pixel = 0;
-            ++Pixel;
-       }
-        Row += Pitch;
-    }
+    RenderWeirdGradient(0, 0);
 }
 
 void Win32UpdateWindow(HDC DeviceContext, RECT *WindowRect, RECT Rect){
@@ -84,10 +89,10 @@ LRESULT CALLBACK Win32MainWindowCallback(
             Win32ResizeDIBSection(ClientRect);
         } break;     
         case WM_DESTROY: {
-            PostQuitMessage(0);
+            Running = false;
         } break;     
         case WM_CLOSE: {
-            PostQuitMessage(0);
+            Running = false;
         } break;     
         case WM_ACTIVATEAPP: {
             OutputDebugStringA("ASDF");
@@ -135,10 +140,12 @@ int CALLBACK WinMain(
             0
         )){
             MSG Message;
-            while(GetMessage(&Message, 0, 0, 0) > 0){
+            Running = true;
+            while(Running){
+                GetMessageA(&Message, 0, 0, 0);
                 TranslateMessage(&Message);
                 DispatchMessageA(&Message);
-            };
+            }
         }
     };
 }
