@@ -217,8 +217,8 @@ int CALLBACK WinMain(
                 }
 
                 XINPUT_VIBRATION Vibration;
-                Vibration.wLeftMotorSpeed = 60000;
-                Vibration.wRightMotorSpeed = 60000;
+                Vibration.wLeftMotorSpeed = 0;
+                Vibration.wRightMotorSpeed = 0;
                 XInputSetState(0, &Vibration);
 
                 RenderWeirdGradient(&GlobalBackBuffer);
