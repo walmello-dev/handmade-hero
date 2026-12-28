@@ -126,8 +126,13 @@ LRESULT CALLBACK Win32MainWindowCallback(
         case WM_KEYDOWN:
         case WM_KEYUP:{
             uint32_t VKCode = WParam;
-            if(VKCode == 'W'){
-                yOffset++;
+            bool WasDown = ((LParam & (1 << 30)) != 0);
+            bool IsDown = ((LParam & (1 << 31)) != 0);
+
+            if(WasDown != IsDown){
+                if(VKCode == 'W'){
+                    yOffset += 10;
+                }
             }
             LParam & (1 << 30);
         } break;
